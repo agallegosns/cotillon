@@ -1,8 +1,8 @@
 /* Red: la misma partida por cuatro caminos. Claude (base de datos de la página), hosting con api.php,
    GitHub Pages u otra web fija (mensajes cifrados por un servicio público de MQTT) o pestañas del mismo navegador. */
-const BROKERS=window.COT_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS=window.COT_BROKERS||['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const Net=(()=>{
- const oye={},cache={},vuelo={},pend={};let modo=null,db=null,cli=null,llave=null,bi=0,cola=Promise.resolve(),bc=null,sala='',clave='',v=0,mal=0,listo=null;
+ const oye={},cache={},vuelo={},pend={};let modo=null,db=null,cli=null,llave=null,bi=0,dado={},cola=Promise.resolve(),bc=null,sala='',clave='',v=0,mal=0,listo=null;
  const avisa=(d,x)=>{const s=JSON.stringify(x);if(cache[d]===s)return;cache[d]=s;oye[d]?.forEach(f=>f(x))};
  const copia=o=>JSON.parse(JSON.stringify(o));
  const tema=d=>'cotillon-familia/'+sala+'/'+d,azar=n=>{const L='BCDFGHJKLMNPRSTVWXYZ';return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>L[x%20]).join('')};
@@ -16,15 +16,20 @@ const Net=(()=>{
   else{if(!cod||!cla){N.sin?.();modo='mqtt';return true}sala=cod;clave=cla;bi=+br||0;for(let n=0;n<4&&!cli;n++)cli=await conM(BROKERS[bi]);if(!cli){N.sin?.();modo='mqtt';return true}}
   llave=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(clave)),'AES-GCM',false,['encrypt','decrypt']);
   modo='mqtt';let hay=0,bien;const llega=new Promise(f=>bien=f);
-  cli.on('message',(t,b)=>{const d=t.split('/').pop();b=new Uint8Array(b);if(b.length<13)return;cola=cola.then(()=>abreM(b)).then(x=>{avisa(d,x);if(d==='state'){hay=1;bien()}}).catch(()=>{})});
-  const sus=()=>cli.subscribeAsync(Object.fromEntries(Object.keys(docs).map(d=>[tema(d),{qos:1,nl:true}]))).catch(()=>{});
+  cli.on('message',(t,b)=>{const d=t.split('/').pop();if(d==='pide'){setTimeout(reparte,Math.random()*120);return}b=new Uint8Array(b);if(b.length<13)return;cola=cola.then(()=>abreM(b)).then(x=>{avisa(d,x);if(d==='state'){hay=1;bien()}}).catch(()=>{})});
+  /* el servicio no guarda nada: quien llega pide y cada aparato repite lo último que dijo */
+  let rep=0;const reparte=()=>{if(Date.now()-rep<400)return;rep=Date.now();for(const d in dado)if(!(d in pend)&&!vuelo[d]){pend[d]=dado[d];manda(d)}};
+  const pideT=()=>cli.connected&&cli.publish(tema('pide'),'?',{qos:1});
+  const sus=async()=>{try{await cli.subscribeAsync(Object.fromEntries([...Object.keys(docs),'pide'].map(d=>[tema(d),{qos:1,nl:true}])));pideT()}catch(e){}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pideT()});if(vista!=='tv'){const t=setInterval(()=>hay?clearInterval(t):pideT(),1500)}
+  if(vista==='tv')for(const d of ['state','custom'])try{const g=JSON.parse(localStorage['cotG_'+d]);if(Date.now()-g.t<43200000){avisa(d,g.x);if(d==='state')dado[d]=g.x}}catch(e){}
   cli.on('close',()=>N.estado?.(false));cli.on('connect',()=>{N.estado?.(true);sus()});await sus();
   await Promise.race([vista==='tv'?new Promise(f=>setTimeout(f,1200)):llega,new Promise(f=>setTimeout(f,vista==='tv'?1200:7000))]);await cola;
   if(vista!=='tv'&&!hay)N.sin?.();return true}
  async function manda(d){if(vuelo[d])return;vuelo[d]=1;
   while(d in pend){const x=pend[d];delete pend[d];try{
    if(modo==='claude')await db.doc('sala/'+d).set(x);
-   else if(modo==='mqtt')await cli.publishAsync(tema(d),await cifra(x),{qos:d==='ink'?0:1,retain:true,properties:{messageExpiryInterval:21600}});
+   else if(modo==='mqtt')await cli.publishAsync(tema(d),await cifra(x),{qos:d==='ink'?0:1});
    else if(modo==='php'){const r=await fetch(`api.php?r=${sala}&d=${d}&k=${clave}`,{method:'POST',body:JSON.stringify(x)});if(!r.ok)throw r.status}
    if(mal){mal=0;N.estado?.(true)}}
   catch(e){mal++;N.estado?.(false);if(mal<40&&!(d in pend)){pend[d]=x;await new Promise(r=>setTimeout(r,700))}else if(mal>=40)break}
@@ -50,5 +55,5 @@ const Net=(()=>{
    await new Promise(f=>{listo={f};sondea();setTimeout(f,12000)})}
   else{bc=new BroadcastChannel('cotillon2');bc.onmessage=e=>{const{d,x}=e.data;if(d in oye)avisa(d,x)};for(const d in docs)try{const s=localStorage['cot_'+d];if(s)avisa(d,JSON.parse(s))}catch(e){}}
   return modo},
- set(d,x){x=copia(x);if(modo==='local'){try{localStorage['cot_'+d]=JSON.stringify(x)}catch(e){}bc.postMessage({d,x});return}pend[d]=x;manda(d)}};
+ set(d,x){x=copia(x);if(modo==='local'){try{localStorage['cot_'+d]=JSON.stringify(x)}catch(e){}bc.postMessage({d,x});return}if(modo==='mqtt'){dado[d]=x;if(d==='state'||d==='custom')try{localStorage['cotG_'+d]=JSON.stringify({t:Date.now(),x})}catch(e){}}pend[d]=x;manda(d)}};
  return N})();
