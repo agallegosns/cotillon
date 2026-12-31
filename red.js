@@ -1,6 +1,6 @@
 /* Red: la misma partida por cuatro caminos. Claude (base de datos de la página), hosting con api.php,
    GitHub Pages u otra web fija (mensajes cifrados por un servicio público de MQTT) o pestañas del mismo navegador. */
-const BROKERS=window.COT_BROKERS||['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const BROKERS=window.COT_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const Net=(()=>{
  const oye={},cache={},vuelo={},pend={};let modo=null,db=null,cli=null,llave=null,bi=0,dado={},cola=Promise.resolve(),bc=null,sala='',clave='',v=0,mal=0,listo=null;
  const avisa=(d,x)=>{const s=JSON.stringify(x);if(cache[d]===s)return;cache[d]=s;oye[d]?.forEach(f=>f(x))};
@@ -11,8 +11,8 @@ const Net=(()=>{
  const conM=u=>new Promise(ok=>{const c=mqtt.connect(u,{protocolVersion:5,clean:true,clientId:'cot'+azar(12),connectTimeout:6000,reconnectPeriod:1500,keepalive:25});let f=0;const t=setTimeout(()=>{if(!f){f=1;c.end(true);ok(null)}},7000);c.on('connect',()=>{if(!f){f=1;clearTimeout(t);ok(c)}});c.on('error',()=>{})});
  async function abreMq(vista,docs,cod,cla,br){
   if(!window.mqtt)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='mqtt.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
-  if(vista==='tv'){let g=null;try{g=JSON.parse(localStorage.cotMq)}catch(e){}if(!g?.r)g={r:azar(10),k:azar(24),b:0};sala=g.r;clave=g.k;
-   for(let i=0;i<BROKERS.length&&!cli;i++){bi=(g.b+i)%BROKERS.length;cli=await conM(BROKERS[bi])}if(!cli)return false;try{localStorage.cotMq=JSON.stringify({r:sala,k:clave,b:bi})}catch(e){}}
+  if(vista==='tv'){let g=null;try{g=JSON.parse(localStorage.cotSala2)}catch(e){}if(!g?.r)g={r:azar(10),k:azar(24),b:0};sala=g.r;clave=g.k;
+   for(let i=0;i<BROKERS.length&&!cli;i++){bi=(g.b+i)%BROKERS.length;cli=await conM(BROKERS[bi])}if(!cli)return false;try{localStorage.cotSala2=JSON.stringify({r:sala,k:clave,b:bi})}catch(e){}}
   else{if(!cod||!cla){N.sin?.();modo='mqtt';return true}sala=cod;clave=cla;bi=+br||0;for(let n=0;n<4&&!cli;n++)cli=await conM(BROKERS[bi]);if(!cli){N.sin?.();modo='mqtt';return true}}
   llave=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(clave)),'AES-GCM',false,['encrypt','decrypt']);
   modo='mqtt';let hay=0,bien;const llega=new Promise(f=>bien=f);
